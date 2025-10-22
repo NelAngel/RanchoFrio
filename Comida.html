@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rancho Tracker - Reclamo de Ranchos Fríos</title>
+  <style>
+    :root {
+      --color-primary: #007bff;
+      --color-bg: #f8fafc;
+      --color-card: #ffffff;
+      --color-border: #e2e8f0;
+      --color-text: #333;
+      --radius: 12px;
+      --shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Roboto, sans-serif;
+      background: var(--color-bg);
+      color: var(--color-text);
+      margin: 0; padding: 0;
+    }
+    header {
+      background: var(--color-primary);
+      color: white;
+      padding: 16px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    main {
+      max-width: 900px;
+      margin: 24px auto;
+      background: var(--color-card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      justify-content: center;
+    }
+    button {
+      background: white;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    button:hover { background: #f1f5f9; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .edit-btn.active {
+      background: var(--color-primary);
+      color: white;
+      border-color: var(--color-primary);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid var(--color-border);
+      text-align: center;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+    }
+    tr:last-child td { border-bottom: none; }
+    .ate { background: #d8ffd8; }
+    .not-ate { background: #ffe3d8; }
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .card {
+      flex: 1;
+      min-width: 240px;
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+    .card strong { display: block; margin-bottom: 6px; }
+    .whatsapp {
+      display: inline-block;
+      background: #25D366;
+      color: white;
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      text-decoration: none;
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    .whatsapp:hover { background: #1ebe5a; }
+    .locked td button { opacity: 0.7; cursor: not-allowed; }
+    footer {
+      text-align: center;
+      color: #666;
+      margin-top: 20px;
+      font-size: 0.9rem;
+    }
+    #detailList {
+      max-height: 160px;
+      overflow-y: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    @media (max-width: 600px) {
+      th, td { padding: 8px 4px; font-size: 0.85rem; }
+      .controls { flex-direction: column; align-items: stretch; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🥣 Rancho Tracker — Control de Ranchos Fríos</h1>
+    <p style="margin:4px 0 0;font-size:0.9rem;">Lleva un registro claro de tus comidas semanales</p>
+  </header>
+
+  <main>
+    <div class="controls">
+      <button id="prevWeek">◀ Semana anterior</button>
+      <button id="nextWeek">Semana siguiente ▶</button>
+      <button id="editToggle" class="edit-btn">✏️ Editar</button>
+      <button id="clearWeek">🧹 Limpiar semana</button>
+      <button id="resetAll">🗑️ Borrar todo</button>
+    </div>
+
+    <h3 id="weekLabel" style="text-align:center;margin-top:8px;"></h3>
+
+    <table id="mealTable">
+      <thead>
+        <tr>
+          <th>Día</th>
+          <th>Desayuno</th>
+          <th>Almuerzo</th>
+          <th>Cena</th>
+          <th>Ranchos Fríos</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="summary">
+      <div class="card">
+        <strong>Total ranchos fríos:</strong>
+        <div id="totalCold" style="font-size:1.5rem;">0</div>
+      </div>
+      <div class="card">
+        <strong>Detalle por día:</strong>
+        <div id="detailList">Sin ranchos fríos</div>
+      </div>
+      <div class="card">
+        <strong>Enviar por WhatsApp:</strong>
+        <a id="whatsappLink" class="whatsapp" target="_blank">Abrir WhatsApp</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Datos guardados localmente. Desarrollado por <b>tú 💼</b> — sin conexión a internet.
+  </footer>
+
+<script>
+const STORAGE_KEY = "ranchos_v5";
+let editMode = false;
+let currentMonday = getMonday(new Date());
+
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = (day === 0 ? -6 : 1) - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0,0,0,0);
+  return date;
+}
+function fmt(d){ return d.toISOString().slice(0,10); }
+function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+
+function loadData(){ return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+function saveData(data){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function weekKey(monday){ return fmt(monday); }
+
+function initWeek(monday){
+  const data = loadData();
+  const key = weekKey(monday);
+  if(!data[key]){
+    const days = [];
+    for(let i=0;i<5;i++){
+      const day = addDays(monday,i);
+      days.push({
+        fecha: fmt(day),
+        dia: day.toLocaleDateString("es-ES",{weekday:"long"}),
+        desayuno:true, almuerzo:true, cena:true
+      });
+    }
+    data[key] = days;
+    saveData(data);
+  }
+  return data[key];
+}
+
+function render(){
+  const data = loadData();
+  const key = weekKey(currentMonday);
+  const weekData = initWeek(currentMonday);
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+  let totalCold = 0;
+  const detalles = [];
+
+  const weekEnd = addDays(currentMonday,4);
+  document.getElementById("weekLabel").textContent =
+    `Semana del ${currentMonday.toLocaleDateString()} al ${weekEnd.toLocaleDateString()}`;
+
+  weekData.forEach(dia=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td style="text-transform:capitalize">${dia.dia}<br><span style='color:#666;font-size:0.8rem;'>${dia.fecha}</span></td>`;
+
+    ["desayuno","almuerzo","cena"].forEach(meal=>{
+      const td = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.textContent = dia[meal] ? "✅ Comí" : "❌ No comí";
+      btn.className = dia[meal] ? "ate" : "not-ate";
+      btn.disabled = !editMode;
+      btn.onclick = ()=>{
+        dia[meal] = !dia[meal];
+        data[key] = weekData;
+        saveData(data);
+        render();
+      };
+      td.appendChild(btn);
+      tr.appendChild(td);
+    });
+
+    const faltas = [];
+    if(!dia.desayuno) faltas.push("Desayuno");
+    if(!dia.almuerzo) faltas.push("Almuerzo");
+    if(!dia.cena) faltas.push("Cena");
+    if(faltas.length>0){
+      totalCold += faltas.length;
+      const diaTexto = `${dia.dia.charAt(0).toUpperCase()+dia.dia.slice(1)} ${dia.fecha.split("-").reverse().join("/")}`;
+      detalles.push(`${diaTexto} — No comí ${faltas.join(" y ")} (${faltas.length} rancho${faltas.length>1?"s":""} frío${faltas.length>1?"s":""})`);
+    }
+    const tdCold = document.createElement("td");
+    tdCold.textContent = faltas.length;
+    tr.appendChild(tdCold);
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("totalCold").textContent = totalCold;
+  document.getElementById("detailList").innerHTML = detalles.length ? detalles.map(d=>`• ${d}`).join("<br>") : "Sin ranchos fríos";
+
+  const mensaje = encodeURIComponent(
+    `Reclamo de ranchos fríos — Semana ${currentMonday.toLocaleDateString()} al ${addDays(currentMonday,4).toLocaleDateString()}\n` +
+    `Total: ${totalCold}\n\n` +
+    (detalles.length ? detalles.join("\n") : "Sin faltas registradas.")
+  );
+  document.getElementById("whatsappLink").href = `https://wa.me/?text=${mensaje}`;
+
+  document.getElementById("mealTable").classList.toggle("locked", !editMode);
+  const editBtn = document.getElementById("editToggle");
+  editBtn.textContent = editMode ? "🔒 Bloquear edición" : "✏️ Editar";
+  editBtn.classList.toggle("active", editMode);
+}
+
+document.getElementById("prevWeek").onclick = ()=>{ currentMonday.setDate(currentMonday.getDate()-7); render(); };
+document.getElementById("nextWeek").onclick = ()=>{ currentMonday.setDate(currentMonday.getDate()+7); render(); };
+document.getElementById("editToggle").onclick = ()=>{ editMode = !editMode; render(); };
+document.getElementById("clearWeek").onclick = ()=>{
+  if(confirm("¿Limpiar datos de esta semana?")){
+    const data = loadData(); delete data[weekKey(currentMonday)]; saveData(data); render();
+  }
+};
+document.getElementById("resetAll").onclick = ()=>{
+  if(confirm("¿Borrar todo el historial?")){
+    localStorage.removeItem(STORAGE_KEY); render();
+  }
+};
+
+render();
+</script>
+</body>
+</html>
